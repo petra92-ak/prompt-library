@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>업무 프롬프트 라이브러리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f5f2eb; --bg2:#edeae0; --card:#fff; --card-hover:#fffef9;
+  --border:#ddd8cc; --text:#1a1814; --text-muted:#7a7260;
+  --accent:#b5892a; --accent2:#2a6db5; --green:#2a9d5c; --red:#c0392b;
+  --shadow-hover:0 8px 24px rgba(0,0,0,0.13);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* HEADER */
+header{background:var(--bg);border-bottom:1px solid var(--border);padding:28px 40px 20px;position:sticky;top:0;z-index:100;backdrop-filter:blur(8px);}
+.header-top{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px;}
+.site-label{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:500;margin-bottom:5px;}
+h1{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.1;}
+h1 span{color:var(--accent);}
+.header-right{display:flex;align-items:center;gap:12px;}
+.header-meta{font-size:13px;color:var(--text-muted);text-align:right;}
+.header-meta strong{display:block;font-size:20px;font-weight:700;font-family:'DM Mono',monospace;color:var(--text);}
+.btn-add{display:flex;align-items:center;gap:7px;padding:9px 18px;background:var(--text);color:white;border:none;border-radius:10px;font-size:13px;font-weight:600;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:background .18s;white-space:nowrap;}
+.btn-add:hover{background:var(--accent);}
+/* 백업 버튼 그룹 */
+.backup-group{display:flex;align-items:center;gap:6px;}
+.btn-backup{display:flex;align-items:center;gap:5px;padding:8px 14px;background:white;color:var(--accent2);border:1.5px solid var(--accent2);border-radius:10px;font-size:12px;font-weight:600;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:all .18s;white-space:nowrap;}
+.btn-backup:hover{background:#e8f0fa;}
+.btn-restore{display:flex;align-items:center;gap:5px;padding:8px 14px;background:white;color:var(--green);border:1.5px solid var(--green);border-radius:10px;font-size:12px;font-weight:600;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:all .18s;white-space:nowrap;}
+.btn-restore:hover{background:#e6f5ec;}
+/* 백업 안내 모달 */
+.backup-info-overlay{display:none;position:fixed;inset:0;background:rgba(20,18,14,.55);z-index:300;backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;}
+.backup-info-overlay.open{display:flex;}
+.backup-info-modal{background:white;border-radius:18px;padding:36px;max-width:460px;width:100%;position:relative;animation:slideUp .22s ease;}
+.backup-info-modal h3{font-size:18px;font-weight:700;margin-bottom:6px;}
+.backup-info-modal .sub{font-size:13px;color:var(--text-muted);margin-bottom:22px;line-height:1.6;}
+.backup-steps{display:flex;flex-direction:column;gap:12px;margin-bottom:24px;}
+.backup-step{display:flex;align-items:flex-start;gap:12px;padding:14px;background:var(--bg);border-radius:10px;border:1px solid var(--border);}
+.step-num{width:24px;height:24px;border-radius:50%;background:var(--text);color:white;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.step-text{font-size:13px;line-height:1.55;}
+.step-text strong{display:block;font-weight:600;margin-bottom:2px;}
+.step-text span{color:var(--text-muted);}
+.backup-btn-row{display:flex;gap:10px;}
+.btn-do-backup{flex:1;padding:13px;background:var(--accent2);color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:opacity .18s;}
+.btn-do-backup:hover{opacity:.88;}
+.btn-close-info{padding:13px 18px;background:white;color:var(--text-muted);border:1.5px solid var(--border);border-radius:10px;font-size:13px;font-family:'Noto Sans KR',sans-serif;cursor:pointer;}
+.btn-close-info:hover{border-color:var(--text-muted);}
+/* 복원 확인 */
+.restore-overlay{display:none;position:fixed;inset:0;background:rgba(20,18,14,.55);z-index:300;backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;}
+.restore-overlay.open{display:flex;}
+.restore-modal{background:white;border-radius:18px;padding:36px;max-width:420px;width:100%;text-align:center;animation:slideUp .22s ease;}
+.restore-modal .r-icon{font-size:38px;margin-bottom:14px;}
+.restore-modal h3{font-size:18px;font-weight:700;margin-bottom:8px;}
+.restore-modal p{font-size:13px;color:var(--text-muted);margin-bottom:6px;line-height:1.6;}
+.restore-modal .warn{font-size:12px;color:var(--red);margin-bottom:22px;}
+.restore-actions{display:flex;gap:10px;}
+.btn-restore-confirm{flex:1;padding:12px;background:var(--green);color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;font-family:'Noto Sans KR',sans-serif;cursor:pointer;}
+.btn-restore-cancel{flex:1;padding:12px;background:white;color:var(--text-muted);border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Noto Sans KR',sans-serif;cursor:pointer;}
+#fileInput{display:none;}
+
+/* SEARCH */
+.search-wrap{position:relative;margin-bottom:14px;}
+.search-wrap svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text-muted);}
+#searchInput{width:100%;padding:11px 16px 11px 42px;border:1.5px solid var(--border);border-radius:10px;background:white;font-size:14px;font-family:'Noto Sans KR',sans-serif;color:var(--text);outline:none;transition:border-color .2s;}
+#searchInput:focus{border-color:var(--accent);}
+#searchInput::placeholder{color:var(--text-muted);}
+
+/* FILTERS */
+.filters{display:flex;gap:8px;flex-wrap:wrap;}
+.filter-btn{padding:6px 15px;border-radius:999px;border:1.5px solid var(--border);background:white;font-size:13px;font-family:'Noto Sans KR',sans-serif;color:var(--text-muted);cursor:pointer;transition:all .18s;}
+.filter-btn:hover{border-color:var(--accent);color:var(--accent);}
+.filter-btn.active{background:var(--text);color:white;border-color:var(--text);font-weight:500;}
+.filter-btn .count{font-family:'DM Mono',monospace;font-size:11px;opacity:.7;margin-left:4px;}
+
+/* MAIN */
+main{padding:24px 40px 60px;}
+.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.result-info{font-size:13px;color:var(--text-muted);}
+.result-info strong{color:var(--text);font-family:'DM Mono',monospace;}
+.drag-hint{font-size:12px;color:var(--text-muted);}
+
+/* GRID */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;}
+
+/* CARD */
+.card{background:var(--card);border:1.5px solid var(--border);border-radius:14px;padding:20px 20px 16px;cursor:pointer;transition:all .2s;position:relative;display:flex;flex-direction:column;gap:9px;user-select:none;}
+.card:hover{border-color:var(--accent);box-shadow:var(--shadow-hover);transform:translateY(-2px);background:var(--card-hover);}
+.card:active{transform:translateY(0);}
+.card.dragging{opacity:.35;border-style:dashed;}
+.card.drag-over{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(42,109,181,.15);}
+.card-header{display:flex;align-items:center;justify-content:space-between;}
+.cat-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;}
+.cat-label{font-size:11px;color:var(--text-muted);font-weight:500;letter-spacing:.05em;}
+.card-id{font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);}
+.card-title{font-size:16px;font-weight:700;line-height:1.3;}
+.card-title-en{font-size:11px;color:var(--text-muted);font-weight:400;}
+.card-preview{font-size:13px;color:var(--text-muted);line-height:1.65;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+.card-footer{display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--bg2);margin-top:2px;}
+.copy-hint{font-size:12px;color:var(--text-muted);}
+.card-actions{display:flex;gap:6px;align-items:center;}
+.action-btn{font-size:11px;font-weight:600;font-family:'DM Mono',monospace;background:none;border:none;cursor:pointer;padding:4px 8px;border-radius:6px;transition:all .15s;}
+.action-btn.copy{color:var(--accent);}
+.action-btn.copy:hover{background:#fdf3de;}
+.action-btn.copy.copied{color:var(--green);}
+.action-btn.edit{color:var(--accent2);}
+.action-btn.edit:hover{background:#e8f0fa;}
+.action-btn.del{color:var(--red);}
+.action-btn.del:hover{background:#fdecea;}
+
+/* VIEW MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(20,18,14,.55);z-index:200;backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.open{display:flex;}
+.modal{background:white;border-radius:18px;padding:36px;max-width:640px;width:100%;max-height:88vh;overflow-y:auto;position:relative;animation:slideUp .22s ease;}
+@keyframes slideUp{from{transform:translateY(18px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.modal-close{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);background:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--text-muted);transition:all .15s;}
+.modal-close:hover{background:var(--bg);color:var(--text);}
+.modal-cat{font-size:12px;color:var(--text-muted);margin-bottom:8px;}
+.modal-title{font-size:22px;font-weight:700;margin-bottom:3px;line-height:1.2;}
+.modal-title-en{font-size:13px;color:var(--text-muted);margin-bottom:22px;}
+.modal-prompt-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:10px;}
+.modal-prompt-box{background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:16px;font-size:13.5px;line-height:1.78;color:var(--text);white-space:pre-wrap;word-break:break-word;font-family:'Noto Sans KR',sans-serif;margin-bottom:18px;max-height:320px;overflow-y:auto;}
+.modal-btn-row{display:flex;gap:10px;}
+.modal-copy-btn{flex:1;padding:13px;background:var(--text);color:white;border:none;border-radius:10px;font-size:14px;font-weight:600;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:background .18s;}
+.modal-copy-btn:hover{background:var(--accent);}
+.modal-copy-btn.copied{background:var(--green);}
+.modal-edit-btn{padding:13px 20px;background:white;color:var(--accent2);border:1.5px solid var(--accent2);border-radius:10px;font-size:14px;font-weight:600;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:all .18s;}
+.modal-edit-btn:hover{background:#e8f0fa;}
+.modal-del-btn{padding:13px 16px;background:white;color:var(--red);border:1.5px solid #f5c6c2;border-radius:10px;font-size:13px;cursor:pointer;transition:all .18s;}
+.modal-del-btn:hover{background:#fdecea;border-color:var(--red);}
+
+/* FORM MODAL */
+.form-overlay{display:none;position:fixed;inset:0;background:rgba(20,18,14,.6);z-index:300;backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:20px;}
+.form-overlay.open{display:flex;}
+.form-modal{background:white;border-radius:20px;padding:36px;max-width:580px;width:100%;max-height:92vh;overflow-y:auto;position:relative;animation:slideUp .22s ease;}
+.form-modal h2{font-size:20px;font-weight:700;margin-bottom:24px;}
+.form-modal h2 span{color:var(--accent);}
+.form-group{margin-bottom:18px;}
+.form-label{font-size:12px;font-weight:600;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:7px;display:block;}
+.form-input,.form-select,.form-textarea{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:9px;font-size:14px;font-family:'Noto Sans KR',sans-serif;color:var(--text);background:white;outline:none;transition:border-color .2s;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent);}
+.form-textarea{resize:vertical;min-height:200px;line-height:1.7;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.new-cat-row{display:flex;align-items:center;gap:8px;margin-top:8px;}
+.new-cat-row label{font-size:12px;color:var(--text-muted);cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap;}
+.new-cat-row input[type=text]{flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'Noto Sans KR',sans-serif;outline:none;}
+.new-cat-row input[type=text]:focus{border-color:var(--accent);}
+.form-actions{display:flex;gap:10px;margin-top:24px;}
+.btn-save{flex:1;padding:13px;background:var(--text);color:white;border:none;border-radius:10px;font-size:15px;font-weight:700;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:background .18s;}
+.btn-save:hover{background:var(--accent);}
+.btn-cancel{padding:13px 22px;background:white;color:var(--text-muted);border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:all .18s;}
+.btn-cancel:hover{border-color:var(--text-muted);color:var(--text);}
+
+/* DELETE CONFIRM */
+.del-overlay{display:none;position:fixed;inset:0;background:rgba(20,18,14,.6);z-index:400;backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:20px;}
+.del-overlay.open{display:flex;}
+.del-modal{background:white;border-radius:18px;padding:36px;max-width:380px;width:100%;text-align:center;animation:slideUp .2s ease;}
+.del-icon{font-size:40px;margin-bottom:14px;}
+.del-modal h3{font-size:18px;font-weight:700;margin-bottom:8px;}
+.del-modal p{font-size:13px;color:var(--text-muted);margin-bottom:24px;line-height:1.6;}
+.del-actions{display:flex;gap:10px;}
+.btn-del-confirm{flex:1;padding:12px;background:var(--red);color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:opacity .18s;}
+.btn-del-confirm:hover{opacity:.85;}
+.btn-del-cancel{flex:1;padding:12px;background:white;color:var(--text-muted);border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:all .18s;}
+.btn-del-cancel:hover{border-color:var(--text-muted);}
+
+/* TOAST */
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--text);color:white;padding:11px 22px;border-radius:999px;font-size:13px;font-weight:500;z-index:500;transition:transform .28s ease,opacity .28s;opacity:0;white-space:nowrap;}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+/* EMPTY */
+.empty{text-align:center;padding:80px 0;color:var(--text-muted);display:none;}
+.empty.show{display:block;}
+.empty .icon{font-size:40px;margin-bottom:14px;}
+
+@media(max-width:768px){
+  header{padding:20px 16px 14px;}
+  main{padding:18px 16px 60px;}
+  h1{font-size:24px;}
+  .grid{grid-template-columns:1fr;}
+  .form-row{grid-template-columns:1fr;}
+  .modal-btn-row{flex-wrap:wrap;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div>
+      <div class="site-label">업무 프롬프트 라이브러리</div>
+      <h1><span id="totalCount">0</span> 개 프롬프트</h1>
+    </div>
+    <div class="header-right">
+      <div class="header-meta"><strong id="filteredCount">0</strong>검색 결과</div>
+      <div class="backup-group">
+        <button class="btn-backup" id="btnBackup">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          백업
+        </button>
+        <button class="btn-restore" id="btnRestore">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          복원
+        </button>
+      </div>
+      <button class="btn-add" id="btnAdd">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        프롬프트 추가
+      </button>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="text" id="searchInput" placeholder="프롬프트 검색 (키워드, 카테고리, ID)" autocomplete="off">
+  </div>
+  <div class="filters" id="filterWrap"></div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div class="result-info">전체 <strong id="showCount">0</strong>개 표시 중</div>
+    <div class="drag-hint">✦ 드래그로 순서 변경 &nbsp;·&nbsp; 클릭으로 전체 보기</div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty"><div class="icon">🔍</div><p>검색 결과가 없습니다</p></div>
+</main>
+
+<!-- VIEW MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" id="modalClose">✕</button>
+    <div class="modal-cat" id="modalCat"></div>
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-title-en" id="modalTitleEn"></div>
+    <div class="modal-prompt-label">프롬프트 전문</div>
+    <div class="modal-prompt-box" id="modalPrompt"></div>
+    <div class="modal-btn-row">
+      <button class="modal-copy-btn" id="modalCopyBtn">📋 클립보드에 복사</button>
+      <button class="modal-edit-btn" id="modalEditBtn">✏️ 수정</button>
+      <button class="modal-del-btn" id="modalDelBtn">🗑</button>
+    </div>
+  </div>
+</div>
+
+<!-- FORM MODAL -->
+<div class="form-overlay" id="formOverlay">
+  <div class="form-modal">
+    <h2 id="formTitle">프롬프트 <span>추가</span></h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">카테고리</label>
+        <select class="form-select" id="fCat"></select>
+        <div class="new-cat-row">
+          <label><input type="checkbox" id="fNewCatChk"> 새 카테고리 직접 입력</label>
+          <input type="text" id="fNewCat" placeholder="새 카테고리명" style="display:none">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ID (비워두면 자동 생성)</label>
+        <input type="text" class="form-input" id="fId" placeholder="예: Q005">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">제목 (한국어) *</label>
+      <input type="text" class="form-input" id="fTitle" placeholder="예: 검사성적서 초안 작성">
+    </div>
+    <div class="form-group">
+      <label class="form-label">제목 (영어, 선택)</label>
+      <input type="text" class="form-input" id="fTitleEn" placeholder="예: Inspection Report Draft">
+    </div>
+    <div class="form-group">
+      <label class="form-label">카드 미리보기 설명 (선택)</label>
+      <input type="text" class="form-input" id="fPreview" placeholder="카드에 표시될 한 줄 설명 (비워두면 제목 사용)">
+    </div>
+    <div class="form-group">
+      <label class="form-label">프롬프트 전문 *</label>
+      <textarea class="form-textarea" id="fPrompt" placeholder="여기에 실제 프롬프트를 작성하세요.&#10;[대괄호] 안의 내용을 상황에 맞게 바꿔 사용합니다."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" id="formCancel">취소</button>
+      <button class="btn-save" id="formSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM -->
+<div class="del-overlay" id="delOverlay">
+  <div class="del-modal">
+    <div class="del-icon">🗑️</div>
+    <h3>프롬프트를 삭제할까요?</h3>
+    <p id="delTargetName"></p>
+    <div class="del-actions">
+      <button class="btn-del-cancel" id="delCancel">취소</button>
+      <button class="btn-del-confirm" id="delConfirm">삭제</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 백업 안내 모달 -->
+<div class="backup-info-overlay" id="backupOverlay">
+  <div class="backup-info-modal">
+    <h3>💾 데이터 백업</h3>
+    <p class="sub">현재 프롬프트 전체를 JSON 파일로 저장합니다.<br>파일을 PC에 보관하면 언제든 복원할 수 있습니다.</p>
+    <div class="backup-steps">
+      <div class="backup-step">
+        <div class="step-num">1</div>
+        <div class="step-text"><strong>지금 백업하기</strong><span>아래 버튼을 클릭하면 JSON 파일이 자동으로 다운로드됩니다</span></div>
+      </div>
+      <div class="backup-step">
+        <div class="step-num">2</div>
+        <div class="step-text"><strong>파일 보관</strong><span>OneDrive, 바탕화면, 사내 네트워크 드라이브 등 안전한 곳에 저장하세요</span></div>
+      </div>
+      <div class="backup-step">
+        <div class="step-num">3</div>
+        <div class="step-text"><strong>복원이 필요할 때</strong><span>헤더의 "복원" 버튼으로 JSON 파일을 불러오면 됩니다</span></div>
+      </div>
+    </div>
+    <div class="backup-btn-row">
+      <button class="btn-close-info" id="backupClose">취소</button>
+      <button class="btn-do-backup" id="doBackup">📥 JSON 파일로 백업</button>
+    </div>
+  </div>
+</div>
+
+<!-- 복원 확인 모달 -->
+<div class="restore-overlay" id="restoreOverlay">
+  <div class="restore-modal">
+    <div class="r-icon">📂</div>
+    <h3>데이터 복원</h3>
+    <p id="restoreInfo">백업 파일 정보가 여기에 표시됩니다.</p>
+    <p class="warn">⚠️ 복원하면 현재 데이터가 백업 파일 내용으로 교체됩니다</p>
+    <div class="restore-actions">
+      <button class="btn-restore-cancel" id="restoreCancel">취소</button>
+      <button class="btn-restore-confirm" id="restoreConfirm">복원하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 파일 선택 (숨김) -->
+<input type="file" id="fileInput" accept=".json">
+
+<script>
+// ── 기본 데이터 ──────────────────────────────────────────────
+const DEFAULT_PROMPTS = [
+  {id:"Q001",cat:"품질",title:"검사성적서 초안 작성",titleEn:"Inspection Report Draft",preview:"CMM 측정 데이터를 기반으로 검사성적서 양식에 맞는 초안을 작성합니다.",prompt:"다음 CMM 측정 결과를 바탕으로 검사성적서 초안을 작성해줘.\n\n[측정 부품명]: [PART NAME]\n[도면 번호]: [DWG NO]\n[측정 기기]: ZEISS ACCURA_2 / Calypso\n[측정 일자]: [DATE]\n\n측정 항목별 결과:\n[여기에 측정값 붙여넣기]\n\n작성 요령:\n- 합부 판정은 도면 공차 기준\n- 불합격 항목은 비고란에 초과량 기재\n- 측정 담당자, 검토자, 승인자 서명란 포함\n- 한국어, 회사 내부 양식 스타일"},
+  {id:"Q002",cat:"품질",title:"QWR / 특채 요청 이메일",titleEn:"QWR / Special Approval Email",preview:"비적합 부품에 대한 QWR 및 특채 요청 이메일을 작성합니다.",prompt:"다음 내용을 바탕으로 구동설계실 앞 QWR/특채 요청 이메일을 작성해줘.\n\n[수신]: 구동설계실 [담당자명]\n[발신]: 시험시작실 경남\n[부품명]: [PART NAME]\n[도면번호]: [DWG NO]\n[로트 수량]: [수량]\n[불합격 항목]: [측정 항목명] — 측정값 [실측] / 규격 [공차]\n[발생 경위]: [간략 설명]\n\n요청 사항:\n- 특채 가부 및 사용 조건 회신\n- QWR 공식 접수 처리\n\n톤: 정중하고 업무적, 간결하게."},
+  {id:"Q003",cat:"품질",title:"관리계획서 속지 작성",titleEn:"Control Plan Insert",preview:"시제품 관리계획서(Control Plan) 속지 양식을 공정별로 작성합니다.",prompt:"다음 부품 정보를 기반으로 시제품 관리계획서(Control Plan) 속지를 작성해줘.\n\n[부품명]: [PART NAME]\n[부품번호]: [PART NO]\n[공정 목록]: 선삭 → 스플라인 → 소프트밀링 → 열처리 → 하드밀링\n\n각 공정별:\n- 관리 특성 (제품/공정)\n- 규격 / 공차\n- 측정 방법 및 기기\n- 샘플 수량 / 빈도\n- 반응 계획\n\nIATF 16949 기반, 표 형식으로 출력."},
+  {id:"Q004",cat:"품질",title:"불량 원인 분석 (5-Why)",titleEn:"5-Why Root Cause Analysis",preview:"품질 이슈에 대해 5-Why 기법으로 근본 원인을 분석하고 대책을 도출합니다.",prompt:"다음 품질 이슈에 대해 5-Why 분석을 수행하고 재발 방지 대책을 제시해줘.\n\n[이슈 내용]: [불량 현상]\n[발생 부품]: [PART NAME]\n[발생 공정]: [공정명]\n[발견 시점]: [발견 경위]\n\nWHY 1:\nWHY 2:\nWHY 3:\nWHY 4:\nWHY 5 (근본 원인):\n\n즉시 대책:\n영구 대책:\n수평전개 대상 공정:"},
+  {id:"D001",cat:"문서",title:"품의서 작성",titleEn:"Approval Request Document",preview:"구매/지출/집행 품의서를 회사 양식에 맞게 작성합니다.",prompt:"다음 내용으로 사내 품의서를 작성해줘.\n\n[품의 제목]: [제목]\n[품의 부서]: 기술연구소 시험시작실\n[금액]: [금액]원 (VAT 포함/별도)\n[거래처]: [업체명]\n[목적]: [구매/지출 목적]\n[근거]: [필요 사유]\n\n양식:\n- 제목: 〇〇〇 구매(집행) 품의\n- 요약 3줄 이내\n- 목적 및 필요성\n- 세부 내역 표\n- 예산 출처\n- 첨부 서류 목록\n\n격식체, A4 1장 이내."},
+  {id:"D002",cat:"문서",title:"시제품 측정의뢰서",titleEn:"Prototype Measurement Request",preview:"CMM 측정을 의뢰하는 시제품 측정의뢰서를 작성합니다.",prompt:"다음 정보로 시제품 측정의뢰서를 작성해줘.\n\n[의뢰 부서]: 기술연구소 시험시작실\n[부품명]: [PART NAME]\n[부품번호]: [PART NO]\n[수량]: [수량]\n[도면번호/Rev]: [도면번호]\n[측정 기기]: ZEISS ACCURA_2 / Calypso\n[우선순위]: 긴급 / 일반\n[납기 요청일]: [DATE]\n[의뢰 사유]: [간략 설명]\n\n공문 스타일, 수신: 측정팀, 격식 있게."},
+  {id:"E001",cat:"이메일",title:"납기 지연 안내 이메일",titleEn:"Delivery Delay Notice",preview:"부품 납기 지연이 예상될 때 관련 부서에 상황을 공유하는 이메일을 작성합니다.",prompt:"다음 내용으로 납기 지연 안내 이메일을 작성해줘.\n\n[수신]: [담당자명] / [부서명]\n[부품명]: [PART NAME]\n[원래 납기]: [DATE]\n[예상 지연 납기]: [DATE]\n[지연 사유]: [간략 설명]\n[현황]: [현재 진행 상황]\n[대응 방안]: [대책]\n\n톤: 정중하고 투명하게. 사과 포함, 대책 중심 서술."},
+  {id:"E002",cat:"이메일",title:"협력사 검사 결과 통보",titleEn:"Vendor Inspection Result Notice",preview:"입고검사 결과를 협력사에 공식 통보하는 이메일을 작성합니다.",prompt:"다음 입고검사 결과를 협력사에 통보하는 이메일을 작성해줘.\n\n[수신]: [협력사명] [담당자]\n[부품명]: [PART NAME]\n[입고 수량]: [수량]\n[검사 결과]: 합격 / 불합격 / 조건부 합격\n[불합격 항목]: [항목명 및 측정값]\n[조치 요청]: [재작업/교환/특채 등]\n[회신 기한]: [DATE]\n\n공식적이고 명확하게. 결과 → 세부 → 요청 순서."},
+  {id:"E003",cat:"이메일",title:"사내 교육 / 일정 공지",titleEn:"Internal Training Notice",preview:"안전교육, 법정교육 등 일정을 공지하는 이메일을 작성합니다.",prompt:"다음 내용으로 사내 교육 일정 공지 이메일을 작성해줘.\n\n[교육명]: [교육명]\n[일시]: [DATE] [시간]\n[장소]: [장소]\n[대상]: [대상자]\n[주관]: [주관 부서/기관]\n[필참 여부]: 필참 / 권장\n[준비물]: [있으면 기재]\n[문의]: 시험시작실 경남\n\n공지 형식, 핵심 정보 표 정리, 참석 확인 회신 요청 포함."},
+  {id:"A001",cat:"분석",title:"치수 공차 분석 및 해석",titleEn:"Dimensional Tolerance Analysis",preview:"GD&T 기반 치수 공차를 분석하고 합부 판정 논리를 설명합니다.",prompt:"다음 치수 데이터를 분석하고 합부 판정 논리를 설명해줘.\n\n[부품명]: [PART NAME]\n[측정 항목]: [항목명]\n[도면 공차]: [기준값] ± [공차]\n[측정값]: [실측값 목록]\n[GD&T 기호]: [해당시 기재]\n\n분석:\n1. 각 측정값 합격/불합격 판정\n2. 최대/최소/평균 및 범위\n3. 공차 대비 여유량\n4. 경향성 또는 주의 항목\n5. 종합 판정 및 권고사항"},
+  {id:"A002",cat:"분석",title:"설비 비용 / 조립 공수 계산",titleEn:"Equipment Cost & Labor Hours",preview:"Halfshaft 등 부품 조립 공수와 설비 비용을 항목별로 분석합니다.",prompt:"다음 정보를 바탕으로 조립 공수 및 설비 비용을 분석해줘.\n\n[대상 부품]: [PART NAME]\n[조립 공정]:\n  - 공정명: [작업명] / 표준 공수: [시간]\n[설비 목록]:\n  - 설비명 / 비용: [금액]\n\n분석:\n- 공정별 공수(M/H) 집계\n- 시간당 단가 적용 공수비\n- 설비 투자비 및 상각\n- 단위당 원가 환산\n- 표 형식, 합계 포함"},
+  {id:"R001",cat:"보고",title:"주간보고 PPT 초안",titleEn:"Weekly Report Draft",preview:"시험시작실 주간보고 PPT 슬라이드 내용을 구조화하여 초안을 작성합니다.",prompt:"다음 주간 업무 내용을 주간보고 PPT 슬라이드 초안으로 정리해줘.\n\n[보고 기간]: [DATE] ~ [DATE]\n[보고 부서]: 기술연구소 시험시작실\n\n완료 업무:\n- [내용]\n\n진행 중:\n- [내용]\n\n차주 예정:\n- [내용]\n\n이슈/리스크:\n- [내용]\n\n슬라이드: 표지 → 업무요약(표) → KPI → 이슈 → 차주계획"},
+  {id:"R002",cat:"보고",title:"KPI 실적 정리",titleEn:"KPI Performance Summary",preview:"납기준수율, 검사 처리 건수 등 시작실 KPI 항목을 표로 정리합니다.",prompt:"다음 데이터를 KPI 실적 보고 양식으로 정리해줘.\n\n[보고 기간]: [DATE]\n[부서]: 시험시작실\n\nKPI 항목:\n1. 납기준수율: 목표 [%] / 실적 [%]\n2. 검사 처리 건수: [건]\n3. QWR 발행 건수: [건]\n4. 측정의뢰 평균 처리일: [일]\n5. 특채 처리 건수: [건]\n\n항목별 목표/실적/달성률 표, 전월 대비 증감, 총평 포함"},
+  {id:"P001",cat:"기획",title:"업무 프로세스 개선 제안",titleEn:"Process Improvement Proposal",preview:"반복 업무의 비효율을 분석하고 개선 방안을 제안하는 문서를 작성합니다.",prompt:"다음 업무 프로세스의 문제점을 분석하고 개선 제안서를 작성해줘.\n\n[대상 업무]: [업무명]\n[현재 프로세스]: [단계별 설명]\n[문제점]: [문제1], [문제2]\n[개선 목표]: [목표 지표]\n\n제안서:\n1. 현황 및 문제점\n2. AS-IS → TO-BE\n3. 세부 실행 방안\n4. 기대 효과\n5. 일정 계획\n\nA4 2장 이내, 임원 보고 수준."},
+  {id:"X001",cat:"기타",title:"회의록 정리",titleEn:"Meeting Minutes",preview:"회의 내용을 구조화된 회의록 양식으로 정리합니다.",prompt:"다음 회의 내용을 회의록으로 정리해줘.\n\n[회의명]: [제목]\n[일시]: [DATE] [시간]\n[장소]: [장소]\n[참석자]: [이름/직책]\n[주요 논의 내용]: [자유 입력]\n\n구성:\n1. 기본 정보\n2. 안건별 논의 요약\n3. 결정 사항\n4. Action Item (담당자/기한) — 표 형식\n5. 차기 회의 일정"},
+  {id:"X002",cat:"기타",title:"엑셀 수식 / VBA 도움 요청",titleEn:"Excel Formula / VBA Help",preview:"엑셀 함수, 수식, VBA 매크로 작성을 도와주는 프롬프트입니다.",prompt:"다음 엑셀 작업을 도와줘.\n\n[작업 목적]: [무엇을 하려는지]\n[데이터 구조]:\n  - 시트명: [시트명]\n  - 열 구성: A열=[내용], B열=[내용]\n  - 데이터 범위: [A2:G100]\n\n[원하는 결과]: [설명]\n[조건/예외]: [있으면 기재]\n\n- 수식: 셀과 함께 + 동작 원리 설명\n- VBA: 완성 코드 + 실행 방법 + 주석\n- 가능하면 대안도 함께 제시"},
+];
+
+const COLOR_POOL = ['#e07b54','#54a0e0','#5abf8a','#9b70c4','#d4ac2b','#c45a5a','#888','#e054a0','#54e0c8','#a0c454','#c4a054'];
+
+// ── 상태 & 영속 ────────────────────────────────────────────────
+function loadData() {
+  try {
+    const s = localStorage.getItem('promptLibV2');
+    if (s) return JSON.parse(s);
+  } catch(e){}
+  return { prompts:[...DEFAULT_PROMPTS], catColors:{품질:'#e07b54',문서:'#54a0e0',이메일:'#5abf8a',분석:'#9b70c4',보고:'#d4ac2b',기획:'#c45a5a',기타:'#888'} };
+}
+function save() { localStorage.setItem('promptLibV2', JSON.stringify({prompts:state.prompts, catColors:state.catColors})); }
+
+const state = loadData();
+let currentCat = '전체', searchTerm = '', viewingId = null, editingId = null, deletingId = null;
+
+// ── 유틸 ──────────────────────────────────────────────────────
+function getCats() { return ['전체',...new Set(state.prompts.map(p=>p.cat))]; }
+function getColor(cat) {
+  if (state.catColors[cat]) return state.catColors[cat];
+  const used = Object.values(state.catColors);
+  state.catColors[cat] = COLOR_POOL.find(c=>!used.includes(c))||COLOR_POOL[0];
+  return state.catColors[cat];
+}
+function genId(cat) {
+  const pre = (cat||'X').charAt(0).toUpperCase();
+  const nums = state.prompts.filter(p=>p.id.startsWith(pre)).map(p=>parseInt(p.id.slice(1))||0);
+  return pre + String((nums.length?Math.max(...nums):0)+1).padStart(3,'0');
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2200);
+}
+
+// ── 필터 렌더 ─────────────────────────────────────────────────
+function renderFilters() {
+  const wrap = document.getElementById('filterWrap');
+  wrap.innerHTML = '';
+  getCats().forEach(cat => {
+    const cnt = cat==='전체' ? state.prompts.length : state.prompts.filter(p=>p.cat===cat).length;
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn'+(cat===currentCat?' active':'');
+    btn.innerHTML = `${cat}<span class="count">${cnt}</span>`;
+    btn.onclick = () => { currentCat=cat; renderFilters(); renderGrid(); };
+    wrap.appendChild(btn);
+  });
+}
+
+// ── 그리드 렌더 ───────────────────────────────────────────────
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  document.getElementById('totalCount').textContent = state.prompts.length;
+
+  const q = searchTerm;
+  const filtered = state.prompts.filter(p => {
+    const mc = currentCat==='전체'||p.cat===currentCat;
+    const ms = !q||[p.title,p.cat,p.titleEn||'',p.preview,p.id,p.prompt].some(s=>s.toLowerCase().includes(q));
+    return mc && ms;
+  });
+  document.getElementById('filteredCount').textContent = filtered.length;
+  document.getElementById('showCount').textContent = filtered.length;
+
+  if (!filtered.length) { grid.innerHTML=''; empty.classList.add('show'); return; }
+  empty.classList.remove('show');
+  grid.innerHTML = '';
+
+  filtered.forEach(p => {
+    const color = getColor(p.cat);
+    const card = document.createElement('div');
+    card.className='card'; card.draggable=true; card.dataset.id=p.id;
+    card.innerHTML=`
+      <div class="card-header">
+        <div><span class="cat-dot" style="background:${color}"></span><span class="cat-label">${p.cat}</span></div>
+        <span class="card-id">#${p.id}</span>
+      </div>
+      <div class="card-title">${p.title}<br><span class="card-title-en">${p.titleEn||''}</span></div>
+      <div class="card-preview">${p.preview}</div>
+      <div class="card-footer">
+        <span class="copy-hint">클릭하여 전체 보기</span>
+        <div class="card-actions">
+          <button class="action-btn edit" title="수정">✏️ 수정</button>
+          <button class="action-btn del" title="삭제">🗑 삭제</button>
+          <button class="action-btn copy" title="복사">Copy</button>
+        </div>
+      </div>`;
+
+    card.querySelector('.action-btn.copy').addEventListener('click',e=>{
+      e.stopPropagation();
+      const btn=e.currentTarget;
+      navigator.clipboard.writeText(p.prompt).then(()=>{
+        btn.textContent='✓ 완료'; btn.classList.add('copied');
+        setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied');},2000);
+      });
+      toast('📋 프롬프트가 복사되었습니다');
+    });
+    card.querySelector('.action-btn.edit').addEventListener('click',e=>{e.stopPropagation();openForm(p.id);});
+    card.querySelector('.action-btn.del').addEventListener('click',e=>{e.stopPropagation();openDel(p.id);});
+    card.addEventListener('click',()=>openView(p.id));
+
+    // 드래그
+    card.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);card.classList.add('dragging');});
+    card.addEventListener('dragend',()=>card.classList.remove('dragging'));
+    card.addEventListener('dragover',e=>{e.preventDefault();card.classList.add('drag-over');});
+    card.addEventListener('dragleave',()=>card.classList.remove('drag-over'));
+    card.addEventListener('drop',e=>{
+      e.preventDefault(); card.classList.remove('drag-over');
+      const fid=e.dataTransfer.getData('text/plain');
+      if(fid===p.id)return;
+      const fi=state.prompts.findIndex(x=>x.id===fid), ti=state.prompts.findIndex(x=>x.id===p.id);
+      if(fi<0||ti<0)return;
+      const [m]=state.prompts.splice(fi,1); state.prompts.splice(ti,0,m);
+      save(); renderGrid();
+    });
+    grid.appendChild(card);
+  });
+}
+
+// ── 뷰 모달 ───────────────────────────────────────────────────
+function openView(id) {
+  viewingId=id;
+  const p=state.prompts.find(x=>x.id===id); if(!p)return;
+  const color=getColor(p.cat);
+  document.getElementById('modalCat').innerHTML=`<span class="cat-dot" style="background:${color}"></span>${p.cat} · #${p.id}`;
+  document.getElementById('modalTitle').textContent=p.title;
+  document.getElementById('modalTitleEn').textContent=p.titleEn||'';
+  document.getElementById('modalPrompt').textContent=p.prompt;
+  const cb=document.getElementById('modalCopyBtn');
+  cb.textContent='📋 클립보드에 복사'; cb.classList.remove('copied');
+  cb.onclick=()=>{
+    navigator.clipboard.writeText(p.prompt).then(()=>{
+      cb.textContent='✓ 복사 완료!'; cb.classList.add('copied');
+      setTimeout(()=>{cb.textContent='📋 클립보드에 복사';cb.classList.remove('copied');},2500);
+    });
+    toast('📋 프롬프트가 복사되었습니다');
+  };
+  document.getElementById('modalOverlay').classList.add('open');
+}
+document.getElementById('modalClose').onclick=()=>document.getElementById('modalOverlay').classList.remove('open');
+document.getElementById('modalOverlay').addEventListener('click',e=>{if(e.target===document.getElementById('modalOverlay'))document.getElementById('modalOverlay').classList.remove('open');});
+document.getElementById('modalEditBtn').onclick=()=>{document.getElementById('modalOverlay').classList.remove('open');openForm(viewingId);};
+document.getElementById('modalDelBtn').onclick=()=>{document.getElementById('modalOverlay').classList.remove('open');openDel(viewingId);};
+
+// ── 폼 모달 ───────────────────────────────────────────────────
+function buildCatSel(selected) {
+  const sel=document.getElementById('fCat'); sel.innerHTML='';
+  getCats().filter(c=>c!=='전체').forEach(cat=>{
+    const o=document.createElement('option');
+    o.value=cat; o.textContent=cat; if(cat===selected)o.selected=true;
+    sel.appendChild(o);
+  });
+}
+function openForm(editId) {
+  editingId=editId||null;
+  const isEdit=!!editId;
+  document.getElementById('formTitle').innerHTML=isEdit?'프롬프트 <span>수정</span>':'프롬프트 <span>추가</span>';
+  document.getElementById('fNewCatChk').checked=false;
+  document.getElementById('fNewCat').style.display='none';
+  document.getElementById('fNewCat').value='';
+  if(isEdit){
+    const p=state.prompts.find(x=>x.id===editId);
+    buildCatSel(p.cat);
+    document.getElementById('fId').value=p.id;
+    document.getElementById('fTitle').value=p.title;
+    document.getElementById('fTitleEn').value=p.titleEn||'';
+    document.getElementById('fPreview').value=p.preview;
+    document.getElementById('fPrompt').value=p.prompt;
+  } else {
+    buildCatSel(currentCat!=='전체'?currentCat:(getCats()[1]||'기타'));
+    ['fId','fTitle','fTitleEn','fPreview','fPrompt'].forEach(id=>document.getElementById(id).value='');
+  }
+  document.getElementById('formOverlay').classList.add('open');
+}
+document.getElementById('fNewCatChk').addEventListener('change',e=>{
+  document.getElementById('fNewCat').style.display=e.target.checked?'block':'none';
+});
+document.getElementById('formCancel').onclick=()=>document.getElementById('formOverlay').classList.remove('open');
+document.getElementById('formOverlay').addEventListener('click',e=>{if(e.target===document.getElementById('formOverlay'))document.getElementById('formOverlay').classList.remove('open');});
+document.getElementById('formSave').onclick=()=>{
+  const useNew=document.getElementById('fNewCatChk').checked;
+  const cat=useNew?document.getElementById('fNewCat').value.trim():document.getElementById('fCat').value;
+  const title=document.getElementById('fTitle').value.trim();
+  const titleEn=document.getElementById('fTitleEn').value.trim();
+  const preview=document.getElementById('fPreview').value.trim();
+  const prompt=document.getElementById('fPrompt').value.trim();
+  let id=document.getElementById('fId').value.trim();
+
+  if(!cat){alert('카테고리를 입력해주세요.');return;}
+  if(!title){alert('제목을 입력해주세요.');return;}
+  if(!prompt){alert('프롬프트 내용을 입력해주세요.');return;}
+
+  if(editingId){
+    const idx=state.prompts.findIndex(x=>x.id===editingId);
+    if(!id)id=editingId;
+    state.prompts[idx]={id,cat,title,titleEn,preview:preview||title,prompt};
+    toast('✅ 프롬프트가 수정되었습니다');
+  } else {
+    if(!id)id=genId(cat);
+    if(state.prompts.find(x=>x.id===id))id+=Date.now().toString(36).slice(-4);
+    state.prompts.push({id,cat,title,titleEn,preview:preview||title,prompt});
+    toast('✅ 프롬프트가 추가되었습니다');
+  }
+  save(); document.getElementById('formOverlay').classList.remove('open');
+  renderFilters(); renderGrid();
+};
+
+// ── 삭제 확인 ─────────────────────────────────────────────────
+function openDel(id) {
+  deletingId=id;
+  const p=state.prompts.find(x=>x.id===id);
+  document.getElementById('delTargetName').textContent=p?`"${p.title}" 항목이 영구적으로 삭제됩니다.`:'';
+  document.getElementById('delOverlay').classList.add('open');
+}
+document.getElementById('delCancel').onclick=()=>document.getElementById('delOverlay').classList.remove('open');
+document.getElementById('delConfirm').onclick=()=>{
+  state.prompts=state.prompts.filter(x=>x.id!==deletingId);
+  save(); document.getElementById('delOverlay').classList.remove('open');
+  toast('🗑️ 삭제되었습니다');
+  renderFilters(); renderGrid();
+};
+
+// ── 공통 ──────────────────────────────────────────────────────
+document.getElementById('btnAdd').onclick=()=>openForm(null);
+document.getElementById('searchInput').addEventListener('input',e=>{searchTerm=e.target.value.toLowerCase();renderGrid();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    ['modalOverlay','formOverlay','delOverlay','backupOverlay','restoreOverlay'].forEach(id=>document.getElementById(id).classList.remove('open'));
+  }
+});
+
+// ── 백업 ──────────────────────────────────────────────────────
+document.getElementById('btnBackup').onclick=()=>document.getElementById('backupOverlay').classList.add('open');
+document.getElementById('backupClose').onclick=()=>document.getElementById('backupOverlay').classList.remove('open');
+document.getElementById('backupOverlay').addEventListener('click',e=>{if(e.target===document.getElementById('backupOverlay'))document.getElementById('backupOverlay').classList.remove('open');});
+
+document.getElementById('doBackup').onclick=()=>{
+  const data = { version:2, exportedAt: new Date().toISOString(), count: state.prompts.length, prompts: state.prompts, catColors: state.catColors };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  a.href = url; a.download = `prompt-library-backup-${date}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  document.getElementById('backupOverlay').classList.remove('open');
+  toast(`✅ 백업 완료 — prompt-library-backup-${date}.json`);
+};
+
+// ── 복원 ──────────────────────────────────────────────────────
+let pendingRestore = null;
+
+document.getElementById('btnRestore').onclick=()=>document.getElementById('fileInput').click();
+document.getElementById('fileInput').addEventListener('change', e=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if(!data.prompts||!Array.isArray(data.prompts)) throw new Error('형식 오류');
+      pendingRestore = data;
+      const d = new Date(data.exportedAt);
+      const dateStr = isNaN(d)?'날짜 미상':`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      document.getElementById('restoreInfo').textContent = `파일명: ${file.name}\n백업 일시: ${dateStr}\n프롬프트 수: ${data.prompts.length}개`;
+      document.getElementById('restoreOverlay').classList.add('open');
+    } catch(err) {
+      toast('❌ 올바른 백업 파일이 아닙니다');
+    }
+    e.target.value='';
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById('restoreCancel').onclick=()=>{pendingRestore=null;document.getElementById('restoreOverlay').classList.remove('open');};
+document.getElementById('restoreOverlay').addEventListener('click',e=>{if(e.target===document.getElementById('restoreOverlay')){pendingRestore=null;document.getElementById('restoreOverlay').classList.remove('open');}});
+
+document.getElementById('restoreConfirm').onclick=()=>{
+  if(!pendingRestore) return;
+  state.prompts = pendingRestore.prompts;
+  if(pendingRestore.catColors) Object.assign(state.catColors, pendingRestore.catColors);
+  save();
+  pendingRestore = null;
+  document.getElementById('restoreOverlay').classList.remove('open');
+  currentCat = '전체';
+  renderFilters(); renderGrid();
+  toast(`✅ 복원 완료 — ${state.prompts.length}개 프롬프트 불러왔습니다`);
+};
+
+renderFilters(); renderGrid();
+</script>
+</body>
+</html>
